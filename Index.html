@@ -1,0 +1,413 @@
+<!DOCTYPE html>
+<html lang="pt-br">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>MultiLive Command Center</title>
+    <style>
+        :root {
+            --bg-color: #121212;
+            --card-bg: #1e1e1e;
+            --text-color: #e0e0e0;
+            --accent: #bb86fc;
+            --border: #333;
+        }
+
+        body {
+            margin: 0;
+            padding: 0;
+            font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+            background-color: var(--bg-color);
+            color: var(--text-color);
+            display: flex;
+            flex-direction: column;
+            height: 100vh;
+            overflow: hidden;
+        }
+
+        /* Top Bar */
+        header {
+            padding: 15px;
+            background-color: var(--card-bg);
+            border-bottom: 1px solid var(--border);
+            display: flex;
+            gap: 10px;
+            align-items: center;
+        }
+
+        input[type="text"] {
+            padding: 10px;
+            border-radius: 4px;
+            border: 1px solid var(--border);
+            background: #2c2c2c;
+            color: white;
+            flex-grow: 1;
+            max-width: 500px;
+        }
+
+        button.add-btn {
+            padding: 10px 20px;
+            background-color: var(--accent);
+            border: none;
+            border-radius: 4px;
+            color: black;
+            font-weight: bold;
+            cursor: pointer;
+        }
+
+        button.add-btn:hover {
+            opacity: 0.9;
+        }
+
+        /* Main Layout */
+        #main-container {
+            display: flex;
+            flex: 1;
+            overflow: hidden;
+        }
+
+        /* Video Area (Left) */
+        #video-grid {
+            flex: 3;
+            padding: 10px;
+            display: flex;
+            flex-wrap: wrap;
+            gap: 10px;
+            overflow-y: auto;
+            align-content: flex-start;
+            justify-content: center;
+        }
+
+        .video-card {
+            background: var(--card-bg);
+            border: 1px solid var(--border);
+            border-radius: 8px;
+            display: flex;
+            flex-direction: column;
+            width: 48%; /* 2 por linha aprox */
+            min-width: 400px;
+            resize: horizontal;
+            overflow: hidden;
+            position: relative;
+        }
+
+        .video-wrapper {
+            position: relative;
+            padding-bottom: 56.25%; /* 16:9 Aspect Ratio */
+            height: 0;
+            background: black;
+        }
+
+        .video-wrapper iframe {
+            position: absolute;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            border: none;
+        }
+
+        /* Radial Audio Control Styling */
+        .controls-wrapper {
+            padding: 10px;
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            background: #181818;
+        }
+
+        .audio-info {
+            font-size: 0.8rem;
+            width: 120px;
+        }
+
+        .radial-control-container {
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+        }
+
+        .radial-label {
+            font-size: 0.7rem;
+            margin-bottom: 5px;
+            color: #888;
+        }
+
+        .radial-pad {
+            width: 80px;
+            height: 80px;
+            border-radius: 50%;
+            background: radial-gradient(circle, #333 0%, #111 100%);
+            border: 2px solid #555;
+            position: relative;
+            cursor: crosshair;
+            box-shadow: inset 0 0 10px #000;
+        }
+
+        .radial-puck {
+            width: 12px;
+            height: 12px;
+            background: var(--accent);
+            border-radius: 50%;
+            position: absolute;
+            transform: translate(-50%, -50%);
+            top: 50%; /* Center start */
+            left: 50%; /* Center start */
+            pointer-events: none;
+            box-shadow: 0 0 5px var(--accent);
+        }
+
+        .axis-lines {
+            position: absolute;
+            width: 100%;
+            height: 100%;
+            pointer-events: none;
+        }
+        .axis-lines::before, .axis-lines::after {
+            content: '';
+            position: absolute;
+            background: #444;
+        }
+        .axis-lines::before { top: 50%; left: 0; width: 100%; height: 1px; } /* Horizontal */
+        .axis-lines::after { left: 50%; top: 0; height: 100%; width: 1px; } /* Vertical */
+
+
+        /* Chat Area (Right) */
+        #chat-sidebar {
+            flex: 1;
+            min-width: 350px;
+            max-width: 450px;
+            display: flex;
+            flex-direction: column;
+            border-left: 1px solid var(--border);
+            background: var(--card-bg);
+        }
+
+        #chat-tabs {
+            display: flex;
+            overflow-x: auto;
+            background: #111;
+            border-bottom: 1px solid var(--border);
+        }
+
+        .chat-tab {
+            padding: 10px 15px;
+            cursor: pointer;
+            border-right: 1px solid #333;
+            font-size: 0.9rem;
+            white-space: nowrap;
+            background: #222;
+            color: #888;
+            transition: 0.2s;
+        }
+
+        .chat-tab:hover { background: #333; }
+        .chat-tab.active {
+            background: var(--card-bg);
+            color: var(--accent);
+            border-bottom: 2px solid var(--accent);
+        }
+
+        #chat-contents {
+            flex: 1;
+            position: relative;
+        }
+
+        .chat-frame-container {
+            display: none;
+            width: 100%;
+            height: 100%;
+        }
+
+        .chat-frame-container.active {
+            display: block;
+        }
+
+        .chat-frame-container iframe {
+            width: 100%;
+            height: 100%;
+            border: none;
+        }
+
+        /* Helper for empty state */
+        .empty-state {
+            width: 100%;
+            text-align: center;
+            margin-top: 50px;
+            color: #666;
+        }
+
+    </style>
+</head>
+<body>
+
+<header>
+    <h3>MultiLive Hub</h3>
+    <input type="text" id="urlInput" placeholder="Cole o link da Live do YouTube aqui..." value="https://www.youtube.com/watch?v=jfKfPfyJRdk">
+    <button class="add-btn" onclick="addLive()">+ Adicionar Live</button>
+</header>
+
+<div id="main-container">
+    <div id="video-grid">
+        <div class="empty-state">Adicione um link acima para começar.</div>
+    </div>
+
+    <div id="chat-sidebar">
+        <div id="chat-tabs">
+            </div>
+        <div id="chat-contents">
+            </div>
+    </div>
+</div>
+
+<script>
+    let liveCount = 0;
+
+    // Extrai ID do vídeo do YouTube
+    function getYouTubeId(url) {
+        const regExp = /^.*(youtu.be\/|v\/|u\/\w\/|embed\/|watch\?v=|&v=)([^#&?]*).*/;
+        const match = url.match(regExp);
+        return (match && match[2].length === 11) ? match[2] : null;
+    }
+
+    function addLive() {
+        const input = document.getElementById('urlInput');
+        const url = input.value;
+        const videoId = getYouTubeId(url);
+
+        if (!videoId) {
+            alert("URL do YouTube inválida.");
+            return;
+        }
+
+        // Limpa estado vazio
+        if(liveCount === 0) {
+            document.getElementById('video-grid').innerHTML = '';
+        }
+
+        liveCount++;
+        const currentId = liveCount;
+
+        // --- 1. Adicionar Vídeo ---
+        const videoGrid = document.getElementById('video-grid');
+        
+        const videoCard = document.createElement('div');
+        videoCard.className = 'video-card';
+        videoCard.innerHTML = `
+            <div class="video-wrapper">
+                <iframe src="https://www.youtube.com/embed/${videoId}" allowfullscreen></iframe>
+            </div>
+            <div class="controls-wrapper">
+                <div class="audio-info" id="info-${currentId}">
+                    <strong>Live ${currentId}</strong><br>
+                    Pan: Centro<br>
+                    Prof: Meio
+                </div>
+                <div class="radial-control-container">
+                    <div class="radial-label">Controle Espacial</div>
+                    <div class="radial-pad" id="pad-${currentId}" onclick="updateAudioPos(event, ${currentId})">
+                        <div class="axis-lines"></div>
+                        <div class="radial-puck" id="puck-${currentId}"></div>
+                    </div>
+                </div>
+            </div>
+        `;
+        videoGrid.appendChild(videoCard);
+
+        // --- 2. Adicionar Chat ---
+        // O parent precisa ser o domínio atual. Se for arquivo local, pode dar erro em alguns browsers.
+        const domain = window.location.hostname || "localhost"; 
+        
+        const chatTabs = document.getElementById('chat-tabs');
+        const chatContents = document.getElementById('chat-contents');
+
+        // Cria Aba
+        const tab = document.createElement('div');
+        tab.className = `chat-tab ${currentId === 1 ? 'active' : ''}`;
+        tab.innerText = `Chat ${currentId}`;
+        tab.onclick = () => switchTab(currentId);
+        chatTabs.appendChild(tab);
+
+        // Cria Conteúdo do Chat
+        const chatContainer = document.createElement('div');
+        chatContainer.className = `chat-frame-container ${currentId === 1 ? 'active' : ''}`;
+        chatContainer.id = `chat-content-${currentId}`;
+        
+        // Nota: O chat do YouTube exige o parâmetro 'parent'
+        chatContainer.innerHTML = `
+            <iframe src="https://www.youtube.com/live_chat?v=${videoId}&embed_domain=${domain}"></iframe>
+        `;
+        chatContents.appendChild(chatContainer);
+
+        input.value = ''; // Limpa input
+    }
+
+    function switchTab(id) {
+        // Remove active de todos
+        document.querySelectorAll('.chat-tab').forEach(t => t.classList.remove('active'));
+        document.querySelectorAll('.chat-frame-container').forEach(c => c.classList.remove('active'));
+
+        // Adiciona active no selecionado (Index é id-1 porque querySelectorAll retorna array)
+        const tabs = document.querySelectorAll('.chat-tab');
+        tabs[id-1].classList.add('active'); // Assumindo ordem sequencial
+        
+        document.getElementById(`chat-content-${id}`).classList.add('active');
+    }
+
+    // --- Lógica do Controle Radial ---
+    function updateAudioPos(event, id) {
+        const pad = document.getElementById(`pad-${id}`);
+        const puck = document.getElementById(`puck-${id}`);
+        const info = document.getElementById(`info-${id}`);
+
+        const rect = pad.getBoundingClientRect();
+        const radius = rect.width / 2;
+        
+        // Coordenadas do clique relativas ao centro (0,0 no meio)
+        let x = event.clientX - rect.left - radius;
+        let y = event.clientY - rect.top - radius;
+
+        // Distância do centro (para limitar o puck dentro do circulo)
+        const distance = Math.sqrt(x*x + y*y);
+        
+        // Se clicar fora do raio (mas dentro do quadrado div), normaliza para a borda
+        if (distance > radius) {
+            const angle = Math.atan2(y, x);
+            x = Math.cos(angle) * (radius - 2); // -2 para borda
+            y = Math.sin(angle) * (radius - 2);
+        }
+
+        // Atualiza visual do Puck
+        // Precisamos somar o raio de volta para posicionamento CSS (top/left partem de 0,0 do canto superior esquerdo)
+        puck.style.left = `${x + radius}px`;
+        puck.style.top = `${y + radius}px`;
+
+        // Lógica de Pan/Profundidade (Normalizada de -1 a 1)
+        const panVal = (x / radius).toFixed(2); // -1 (Esq) a 1 (Dir)
+        const depthVal = (y / radius).toFixed(2); // -1 (Frente) a 1 (Trás)
+
+        // Traduz para texto legível
+        let panText = "Centro";
+        if (panVal < -0.3) panText = "Esquerda";
+        if (panVal > 0.3) panText = "Direita";
+
+        let depthText = "Meio";
+        if (depthVal < -0.3) depthText = "Frente"; // Topo
+        if (depthVal > 0.3) depthText = "Trás"; // Fundo
+
+        info.innerHTML = `
+            <strong>Live ${id}</strong><br>
+            Pan: ${panText} (${panVal})<br>
+            Prof: ${depthText} (${depthVal})
+        `;
+
+        // NOTA TÉCNICA:
+        // A API de Iframe do YouTube NÃO permite alterar o Audio Pan (balanço) externamente
+        // por motivos de segurança (CORS) sem uma extensão de navegador.
+        // O código abaixo simularia a lógica se tivéssemos acesso ao stream de áudio bruto.
+        console.log(`Live ${id} -> Pan: ${panVal}, Volume Fader: ${1 - Math.abs(depthVal * 0.5)}`);
+    }
+</script>
+
+</body>
+</html>
